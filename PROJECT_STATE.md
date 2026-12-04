@@ -5,6 +5,8 @@
 
 ## Current Phase
 
+**macOS credential storage support — 2026-12-04:** Local credential storage is no longer Windows-only. `auth/credential_store.py` now dispatches per platform — DPAPI on Windows (behaviour unchanged: same file path, same ciphertext, same allowlist validation), Keychain on macOS (one generic-password item, service `HuaweiTrainingCampMCP`; the service name is suffixed when a caller passes a custom path so test/verification runs never touch the real item), and an explicit "use the HTC_* environment variables" error elsewhere. The payload is fed to `security` over stdin as base64, so no argument ever carries a credential; a missing item (exit 44) reads as "no credentials" while any other non-zero exit raises instead of silently looking unauthenticated. `browser_session.py` gains cross-platform `profile_path()` (macOS: `~/Library/Application Support/...`) and `browser_channel()`; the Playwright launch no longer hardcodes `channel="msedge"` — Windows still drives Edge, macOS prefers an installed Edge/Chrome and falls back to the bundled Chromium, Linux uses the bundled build. `server.create_htc_client()` branches on `CredentialStore.supported()` instead of `os.name == "nt"`, and `auth_status.py`/`test_dpapi_mcp.py` now print the active backend (`CRED_STORE=dpapi|keychain`) while keeping their existing check strings. Two platform-dependent tests were corrected: the 7-day HRV window assertion subtracted `YYYYMMDD` integers (only equal to a day count within one month, so it failed as soon as the window crossed a month) and now uses a real date delta; the "extreme ns timestamp" fixture used `-10**19 ns`, which is a legal 1653 date on Unix but rejected by Windows' `fromtimestamp`, so it now uses a genuinely out-of-range `-10**20 ns`. Unit suite on macOS: 321 passed, 10 skipped. Real-account acceptance on one macOS machine (2026-12-04): `auth_login` captured credentials from a user-opened Training Camp page into the login keychain, and a freshly spawned MCP subprocess with every `HTC_*` variable removed listed all 14 tools and completed a real data query (`CRED_STORE=keychain`, `DPAPI_MCP_CHECK=SUCCESS`). Not re-run on Windows; Linux still has no local store.
+
 **Windows authentication persistence update — 2026-10-27:** Playwright's dedicated Edge profile produced successful `activityRecord:query` 200 requests before and after browser restart. Credentials were captured only from a user-opened Training Camp page and saved with Windows DPAPI. A fresh MCP subprocess with all `HTC_*` variables removed listed all 14 tools and completed a real data query. An actual synthetic-invalid-credential 401 triggered browser recovery and exactly one successful retry. Unit suite: 317 passed, 9 skipped. This real-account acceptance was performed on one Windows machine; each downloader must authorize their own account and verify data access.
 
 **v1.1 已发布（2026-08-17，git tag v1.1）**——14 个 MCP tool：训练域 9（列表/详情/摘要/指标/周期聚合/对比/周趋势/环比/健康检查）+ 恢复状态域 3（睡眠/静息心率/HRV）+ 训练能力域 2（运动能力评估/PB 个人纪录）；315 测试全绿；全程代码审计 + 压力测试轮完成（4 处 P1 容错缺口修复，性能基准毫秒级）；README 补 401 认证过期排障指引。
@@ -60,11 +62,12 @@ tests/   16 个测试文件 + 2 个 synthetic fixtures（无真实用户数据�
 
 ## Tests
 
-`python -m pytest`（项目根，.venv）→ **315 passed**（parser 11 + client 8 + tools 12 + detail models 10 + detail parser 17 + detail tool 9 + analysis 8 + summary tool 2 + metrics 8 + period 27 + comparison 30 + trend 26 + trend delta 20 + real script 6 + robustness 97 + health 14 + performance 10；真实 fixture 测试在无 data_temp 时自动 skip）
+`python -m pytest`（项目根，.venv）→ **321 passed, 10 skipped**（macOS，2026-12-04；skip 项为 2 个 Windows-only DPAPI 用例 + 8 个缺 data_temp 真实 fixture 的用例）。原 315 项清单不变，新增 4 个 credential store 用例（后端能力与平台一致、路径隔离、Keychain 往返、读取失败不静默）+ 平台相关 2 项修正。Windows 上的准确计数待 Windows 机器复跑确认。
 
 ## Architecture Decisions
 
-- 认证只经环境变量（HTC_AUTHORIZATION / HTC_CLIENT_ID 必填，HTC_VERSION / HTC_COOKIE 可选），不登录/不刷新/不绕过
+- 认证只经本地加密存储（Windows DPAPI / macOS Keychain，平台在 `CredentialStore` 内分派）或兼容环境变量（HTC_AUTHORIZATION / HTC_CLIENT_ID 必填，HTC_VERSION / HTC_COOKIE 可选），不登录/不刷新/不绕过
+- 平台差异集中在 `auth/` 两处：凭证后端在 `credential_store.py` 内分派，浏览器 profile 路径与 channel 在 `browser_session.py` 内解析；rest（client/parser/models/server）与平台无关
 - 分层：client=HTTP 取数 / parser=原始 JSON→model / models=标准模型 / server=MCP 接线；分析逻辑将放 analysis.py（不进 server）
 - Detail 采样用通用 field-value（values: dict[str, float|int]），不做 dataType 专属模型
 - 容错风格：缺失即 None/空列表；malformed value 条目跳过；绝不静默造数据
@@ -225,4 +228,4 @@ activity_id → 列表(30天,limit=50)定位 → 逐字取 startTime/endTime/act
 
 ## Last Updated
 
-2026-08-17（GitHub 发布准备完成：LICENSE(MIT) 补齐、README 萌新友好版五步教程 + FAQ、全历史安全扫描零凭证泄漏）
+2026-12-04（macOS credential storage support：Keychain 后端 + 跨平台浏览器 profile/channel + 两个平台相关测试修正；单元测试 321 passed / 10 skipped on macOS）

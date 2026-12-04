@@ -1,7 +1,9 @@
-"""Verify the local MCP service can query Training Camp using DPAPI only.
+"""Verify the local MCP service can query Training Camp using local credentials only.
 
-Output is limited to tool count and pass/fail; workout data and credentials are
-never printed. This is an opt-in live API check, not part of pytest.
+"Local" means Windows DPAPI or macOS Keychain — the HTC_* environment variables
+are deliberately stripped from the child process. Output is limited to tool
+count and pass/fail; workout data and credentials are never printed. This is an
+opt-in live API check, not part of pytest.
 """
 
 from __future__ import annotations
@@ -32,6 +34,7 @@ def _exception_shape(exc: BaseException) -> str:
 
 
 async def main() -> int:
+    print(f"CRED_STORE={CredentialStore.backend_name()}")
     try:
         credentials = CredentialStore().load()
     except Exception:

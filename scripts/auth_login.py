@@ -1,8 +1,8 @@
-"""Capture a normal successful Training Camp request into Windows DPAPI storage.
+"""Capture a normal successful Training Camp request into local encrypted storage.
 
-The user operates the dedicated Edge profile manually. Credential values are
+The user operates the dedicated browser profile manually. Credential values are
 never printed; only the allowlisted headers from a successful activity request
-are encrypted and saved locally.
+are encrypted (Windows DPAPI / macOS Keychain) and saved locally.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ import re
 from playwright.async_api import async_playwright
 
 from src.huawei_health_mcp.auth.browser_session import (
+    browser_channel,
     capture_from_context,
     profile_path,
 )
@@ -30,14 +31,16 @@ async def run(round_number: int) -> int:
     captured = None
 
     async with async_playwright() as playwright:
-        _PHASE = "launch dedicated Chromium profile"
+        _PHASE = "launch dedicated browser profile"
         context = await playwright.chromium.launch_persistent_context(
             user_data_dir=str(profile),
             headless=False,
-            # This machine's bundled Chromium cannot start because its Windows
-            # side-by-side runtime is unavailable. Use installed Edge with this
-            # dedicated data directory, never the user's normal Edge profile.
-            channel="msedge",
+            # On Windows the bundled Chromium cannot start because its
+            # side-by-side runtime is unavailable, so the installed Edge is
+            # driven instead. On macOS an installed Edge/Chrome is preferred.
+            # Either way this dedicated data directory is used, never the
+            # user's normal browser profile.
+            channel=browser_channel(),
         )
         page = context.pages[0] if context.pages else await context.new_page()
 
@@ -47,7 +50,7 @@ async def run(round_number: int) -> int:
         capture_task = asyncio.create_task(
             capture_from_context(context, timeout_seconds=180)
         )
-        print("页面数据加载后回到此窗口按 Enter；成功时凭证会直接用 DPAPI 加密保存，不会显示。")
+        print("页面数据加载后回到此窗口按 Enter；成功时凭证会直接用本地加密存储保存，不会显示。")
         await asyncio.to_thread(input)
         done, _ = await asyncio.wait({capture_task}, timeout=3)
         if done:
@@ -60,7 +63,7 @@ async def run(round_number: int) -> int:
     if captured:
         headers, page_url = captured
         CredentialStore().save(StoredCredentials(headers=headers, page_url=page_url))
-        print("本轮通过：已捕获成功训练请求，并把认证信息加密保存到当前 Windows 用户配置。")
+        print("本轮通过：已捕获成功训练请求，并把认证信息加密保存到当前系统用户的本地凭证存储。")
         return 0
     print("本轮未通过：未观察到符合条件的目标请求；没有保存认证信息。")
     return 2
