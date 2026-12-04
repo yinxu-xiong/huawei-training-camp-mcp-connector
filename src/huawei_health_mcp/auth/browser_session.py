@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -66,11 +67,39 @@ def safe_page_url(url: str) -> str | None:
 
 
 def profile_path() -> Path:
-    """Return the dedicated, user-local Edge profile directory."""
-    base = os.environ.get("LOCALAPPDATA")
-    if not base:
-        raise RuntimeError("LOCALAPPDATA is unavailable; browser recovery is Windows-only.")
+    """Return the dedicated, user-local browser profile directory."""
+    if sys.platform == "win32":
+        base = os.environ.get("LOCALAPPDATA")
+        if not base:
+            raise RuntimeError(
+                "LOCALAPPDATA is unavailable; browser recovery needs a user profile directory."
+            )
+        return Path(base) / "HuaweiTrainingCampMCP" / "browser-profile"
+    if sys.platform == "darwin":
+        return (
+            Path.home() / "Library" / "Application Support"
+            / "HuaweiTrainingCampMCP" / "browser-profile"
+        )
+    base = os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")
     return Path(base) / "HuaweiTrainingCampMCP" / "browser-profile"
+
+
+def browser_channel() -> str | None:
+    """Return the Playwright channel to drive, or None for the bundled Chromium.
+
+    Windows must use the installed Edge: the bundled Chromium cannot start
+    there. macOS prefers an installed Chromium-family browser and falls back to
+    the bundled build, which the reader is expected to have run
+    `playwright install chromium` for.
+    """
+    if sys.platform == "win32":
+        return "msedge"
+    if sys.platform == "darwin":
+        if Path("/Applications/Microsoft Edge.app").is_dir():
+            return "msedge"
+        if Path("/Applications/Google Chrome.app").is_dir():
+            return "chrome"
+    return None
 
 
 async def capture_from_context(context, *, timeout_seconds: float, start_url: str | None = None):

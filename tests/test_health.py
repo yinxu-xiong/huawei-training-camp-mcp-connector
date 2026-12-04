@@ -478,7 +478,11 @@ def test_get_hrv_stats_tool_day_window():
     # 请求窗口与返回的窗口信息一致（含今天，7 天跨度）
     assert req["endDay"] == result["end_day"].replace("-", "")
     assert req["startDay"] == result["start_day"].replace("-", "")
-    assert int(req["endDay"]) - int(req["startDay"]) == 6
+    # 用真实日期差而不是整数相减：YYYYMMDD 直接相减只在同月内等于天数，
+    # 跨月窗口（如 20261128 → 20261204）会得到 76。
+    window_start = datetime.strptime(req["startDay"], "%Y%m%d")
+    window_end = datetime.strptime(req["endDay"], "%Y%m%d")
+    assert (window_end - window_start).days == 6
     assert result["field_name"] == "avgHrv"
     assert result["overall"]["avg"] == 64.0
 

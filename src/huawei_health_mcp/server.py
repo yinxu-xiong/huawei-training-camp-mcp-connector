@@ -7,7 +7,7 @@
 
 设计原则：
 - 复用现有 client.py / parser.py，不重复实现 HTTP 或解析逻辑。
-- 认证信息从兼容环境变量或 Windows DPAPI 本机凭证读取，不写进日志 / 测试。
+- 认证信息从兼容环境变量或本机加密凭证（Windows DPAPI / macOS Keychain）读取，不写进日志 / 测试。
 - 仅监听用户本人操作浏览器后发出的正常请求；不自动输入密码、不绕过访问控制。
 - 不连接数据库、不做 AI 分析、不做 Dashboard。
 """
@@ -127,11 +127,11 @@ def build_htc_headers() -> dict[str, str]:
 
 
 def create_htc_client(timeout: float = 30.0) -> HTCClient:
-    """根据本地 DPAPI 凭证或兼容环境变量创建一个 HTCClient。
+    """根据本地加密凭证（Windows DPAPI / macOS Keychain）或兼容环境变量创建 HTCClient。
 
     测试时会被替换为返回 mock 客户端的版本，从而不访问真实网络。
     """
-    if os.name == "nt":
+    if CredentialStore.supported():
         store = CredentialStore()
         if store.exists():
             auth_manager = AuthManager(
@@ -564,7 +564,7 @@ def get_recent_activities(
         缺失字段为 None 或空列表。
 
     说明：
-        认证所需请求头优先从 Windows DPAPI 本机存储读取；未配置时兼容
+        认证所需请求头优先从本地加密存储（Windows DPAPI / macOS Keychain）读取；未配置时兼容
         HTC_* 环境变量。凭证由用户在专用浏览器中操作后捕获，不自动输入登录信息。
     """
     _validate_limit(limit)
@@ -610,7 +610,7 @@ def get_activity_detail(
         以 HTCClientError 族异常清晰报告。
 
     说明：
-        认证信息优先从 Windows DPAPI 本机存储读取，未配置时兼容 HTC_* 环境变量。
+        认证信息优先从本地加密存储（Windows DPAPI / macOS Keychain）读取，未配置时兼容 HTC_* 环境变量。
         登录和页面操作由用户本人完成；本项目不绕过访问控制。
     """
     client = create_htc_client()
@@ -650,7 +650,7 @@ def get_training_summary(
         以 HTCClientError 族异常清晰报告。
 
     说明：
-        认证信息优先从 Windows DPAPI 本机存储读取，未配置时兼容 HTC_* 环境变量。
+        认证信息优先从本地加密存储（Windows DPAPI / macOS Keychain）读取，未配置时兼容 HTC_* 环境变量。
         登录和页面操作由用户本人完成；本项目不绕过访问控制。
     """
     client = create_htc_client()
@@ -909,7 +909,7 @@ def get_sleep_records(days: int = DEFAULT_SLEEP_DAYS) -> list[dict]:
         缺失字段为 None；无睡眠数据的夜晚不生成记录。
 
     说明：
-        认证信息优先从 Windows DPAPI 本机存储读取，未配置时兼容 HTC_* 环境变量。
+        认证信息优先从本地加密存储（Windows DPAPI / macOS Keychain）读取，未配置时兼容 HTC_* 环境变量。
         登录和页面操作由用户本人完成；本项目不绕过访问控制。
     """
     _validate_lookback_days(days)
@@ -946,7 +946,7 @@ def get_resting_heart_rate(days: int = DEFAULT_RECOVERY_DAYS) -> dict:
           daily 为空结构
 
     说明：
-        认证信息优先从 Windows DPAPI 本机存储读取，未配置时兼容 HTC_* 环境变量。
+        认证信息优先从本地加密存储（Windows DPAPI / macOS Keychain）读取，未配置时兼容 HTC_* 环境变量。
         登录和页面操作由用户本人完成；本项目不绕过访问控制。
     """
     _validate_lookback_days(days)
@@ -1001,7 +1001,7 @@ def get_athletic_performance() -> dict:
         任何换算或重新计算；各指数量纲华为未公开文档，原样返回。
 
     说明：
-        认证信息优先从 Windows DPAPI 本机存储读取，未配置时兼容 HTC_* 环境变量。
+        认证信息优先从本地加密存储（Windows DPAPI / macOS Keychain）读取，未配置时兼容 HTC_* 环境变量。
         登录和页面操作由用户本人完成；本项目不绕过访问控制。
     """
     client = create_htc_client()
@@ -1032,7 +1032,7 @@ def get_personal_bests(activity_type: str = "running") -> dict:
           无纪录时为空列表；缺失字段为 None。
 
     说明：
-        认证信息优先从 Windows DPAPI 本机存储读取，未配置时兼容 HTC_* 环境变量。
+        认证信息优先从本地加密存储（Windows DPAPI / macOS Keychain）读取，未配置时兼容 HTC_* 环境变量。
         登录和页面操作由用户本人完成；本项目不绕过访问控制。
     """
     if not isinstance(activity_type, str) or not activity_type.strip():
@@ -1075,7 +1075,7 @@ def get_hrv_stats(days: int = DEFAULT_RECOVERY_DAYS) -> dict:
           daily 为空结构
 
     说明：
-        认证信息优先从 Windows DPAPI 本机存储读取，未配置时兼容 HTC_* 环境变量。
+        认证信息优先从本地加密存储（Windows DPAPI / macOS Keychain）读取，未配置时兼容 HTC_* 环境变量。
         登录和页面操作由用户本人完成；本项目不绕过访问控制。
     """
     _validate_lookback_days(days)

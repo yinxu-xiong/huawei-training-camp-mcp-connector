@@ -1,9 +1,9 @@
 """Exercise one real 401 recovery without replacing the user's saved token.
 
-The test uses a temporary DPAPI store containing a synthetic invalid bearer,
-then opens the persisted Training Camp route and retries once. On success, the
-freshly captured credentials replace the real local store. No response data or
-credential values are printed.
+The test uses a temporary local credential store containing a synthetic invalid
+bearer, then opens the persisted Training Camp route and retries once. On
+success, the freshly captured credentials replace the real local store. No
+response data or credential values are printed.
 """
 
 from __future__ import annotations
@@ -31,12 +31,8 @@ def main() -> int:
             return 1
 
         local_data = os.environ.get("LOCALAPPDATA")
-        if not local_data:
-            print("AUTO_RECOVERY_CHECK=FAIL (Windows user profile unavailable)")
-            return 1
-
         with tempfile.TemporaryDirectory(
-            prefix="htc-recovery-test-", dir=local_data
+            prefix="htc-recovery-test-", dir=local_data or None
         ) as temp_dir:
             test_store = CredentialStore(Path(temp_dir) / "test.dpapi")
             test_store.save(StoredCredentials(
@@ -64,9 +60,13 @@ def main() -> int:
             if refreshed is None or refreshed.headers.get("Authorization") == (
                 "Bearer synthetic-invalid-recovery-test"
             ):
+                test_store.clear()
                 print("AUTO_RECOVERY_CHECK=FAIL (fresh credentials were not captured)")
                 return 1
             local_store.save(refreshed)
+            # The temporary Keychain item does not live under the temp
+            # directory, so the successful path has to remove it explicitly.
+            test_store.clear()
 
         print("AUTO_RECOVERY_CHECK=SUCCESS (one 401 recovery and one retry succeeded)")
         return 0

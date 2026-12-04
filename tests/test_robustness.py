@@ -106,8 +106,11 @@ class TestMalformedTimestamps:
             "details": [
                 {"dataCollectorId": "c1",
                  "startTime": 10**20,  # 超界纳秒
+                 # 必须用真正超界的值：-10**19 ns 是 1653 年，仍在 datetime
+                 # 范围内，只是 Windows 的 fromtimestamp 拒绝负值、Unix 接受，
+                 # 用它做"超界"样例会在不同平台上断言出不同结果。
                  "samplePoints": [
-                     {"startTime": -10**19, "dataTypeName": "x", "value": []},
+                     {"startTime": -10**20, "dataTypeName": "x", "value": []},
                  ]},
             ],
         }

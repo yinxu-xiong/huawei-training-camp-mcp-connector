@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import os
 
-from .browser_session import capture_from_context, profile_path
+from .browser_session import browser_channel, capture_from_context, profile_path
 from .credential_store import CredentialStore, StoredCredentials
 
 _ENV_TO_HEADER = {
@@ -35,7 +35,7 @@ class BrowserSessionProvider:
         self.timeout_seconds = timeout_seconds
 
     def refresh(self, start_url: str | None) -> StoredCredentials | None:
-        """Reopen the isolated Edge profile at the last known app route and listen."""
+        """Reopen the isolated browser profile at the last known app route and listen."""
         if not start_url:
             return None
         return asyncio.run(self._capture(start_url))
@@ -47,7 +47,9 @@ class BrowserSessionProvider:
         profile.mkdir(parents=True, exist_ok=True)
         async with async_playwright() as playwright:
             context = await playwright.chromium.launch_persistent_context(
-                user_data_dir=str(profile), headless=False, channel="msedge"
+                user_data_dir=str(profile),
+                headless=False,
+                channel=browser_channel(),
             )
             try:
                 headers, page_url = await capture_from_context(
