@@ -4,7 +4,7 @@
 直接查询并分析你的训练记录、睡眠、心率、跑力，像和一个懂训练的教练聊天一样。
 
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-blue)]()
-[![Tests](https://img.shields.io/badge/tests-321%20passed-brightgreen)]()
+[![Tests](https://img.shields.io/badge/tests-324%20passed-brightgreen)]()
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 > **安全边界**：本项目不绕过验证码、二次验证或其他访问控制。用户本人
@@ -264,6 +264,12 @@ JSON 配置（部分客户端直接编辑配置文件；适用于完成第 3 步
 > 同一 Windows 用户解密，macOS 的钥匙串条目只存在于该用户的登录钥匙串。不要
 > 复制到仓库、issue 或其他设备。
 
+**受限环境下本地存储只可读**：如果 MCP 服务运行在不能写本地存储的进程里
+（典型是 macOS 上被安全策略限制写钥匙串的场景），401 自动恢复仍然可用 ——
+新凭证会在当前进程内存里生效并立即重试，只是不落盘。代价是重启 MCP 服务后
+第一次数据请求需要重新捕获一次。想让新凭证长期保存，请在系统终端（不经受限
+进程）重跑 `auth_login`。
+
 ## 常见问题 FAQ
 
 **Q1：报错 "'python' 不是内部或外部命令"**
@@ -307,7 +313,7 @@ JSON 配置（部分客户端直接编辑配置文件；适用于完成第 3 步
 
 ```powershell
 # 运行全部测试（全部 Mock，不联网、不需要凭证）
-.\.venv\Scripts\python.exe -m pytest -q      # 当前 321 passed（10 skipped）
+.\.venv\Scripts\python.exe -m pytest -q      # 当前 324 passed（10 skipped）
 ```
 
 > **测试不会随日历日期漂移（issue #2）**：`tests/test_detail_tool.py` 的定位窗口用合成数据，
